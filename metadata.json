@@ -1,0 +1,6 @@
+{
+  "name": "Nudge",
+  "description": "A Material 3 Expressive reminder app with smart scheduling, priority lists, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

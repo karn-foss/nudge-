@@ -1,6 +1,6 @@
 {
   "name": "Nudge",
-  "description": "A Material 3 Expressive reminder app with smart scheduling, priority lists, and cloud sync.",
+  "description": "100% offline FOSS Material 3 reminder app with smart repeats, custom categories, four visual themes, and zero internet permission.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

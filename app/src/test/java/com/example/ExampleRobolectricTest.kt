@@ -580,4 +580,29 @@ class ExampleRobolectricTest {
     assertEquals(1, payload.reminders.size)
     assertEquals("cat_music_01", payload.reminders.first().effectiveCategoryId)
   }
+
+  @Test
+  fun `category ensureSeeded is no-op when already seeded and sampled bitmap respects max dimension`() =
+    runTest {
+      val categoryRepo = com.example.data.CategoryRepository(db.categoryDao(), db.reminderDao())
+      categoryRepo.ensureSeeded()
+      assertEquals(4, db.categoryDao().getCount())
+
+      // Customize one category and call ensureSeeded again -> must skip insert and keep edit
+      categoryRepo.updateCategory(id = "WORK", name = "Studio", iconKey = "work", colorKey = "INDIGO")
+      categoryRepo.ensureSeeded()
+      assertEquals(4, db.categoryDao().getCount())
+      assertEquals("Studio", db.categoryDao().getById("WORK")?.name)
+
+      // Verify sampled hero bitmap decodes cleanly without density upscaling
+      val context = ApplicationProvider.getApplicationContext<Context>()
+      val bitmap =
+        com.example.ui.components.decodeSampledResourceBitmap(
+          resources = context.resources,
+          resId = R.drawable.img_morning_dog_cute_1796624413178,
+          maxDimPx = 320,
+        )
+      assertNotNull(bitmap)
+      assertTrue(bitmap!!.width <= 320 && bitmap.height <= 320)
+    }
 }

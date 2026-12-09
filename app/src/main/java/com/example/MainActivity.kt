@@ -7,17 +7,24 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.AppDatabase
 import com.example.data.ThemeMode
 import com.example.notifications.ReminderNotificationHelper
 import com.example.ui.ReminderViewModel
 import com.example.ui.RemindersScreen
+import com.example.ui.components.DayPeriod
+import com.example.ui.components.prewarmResourceBitmap
 import com.example.ui.theme.NudgeTheme
+import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -25,7 +32,19 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
     extractRescheduleIntent(intent)
+
+    val appContext = applicationContext
+    lifecycleScope.launch(Dispatchers.IO) {
+      AppDatabase.getInstance(appContext)
+      val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+      prewarmResourceBitmap(
+        context = appContext,
+        resId = DayPeriod.fromHour(hour).animalDrawableRes,
+        maxDimPx = 512,
+      )
+    }
 
     setContent {
       val reminderViewModel: ReminderViewModel =
@@ -39,7 +58,7 @@ class MainActivity : ComponentActivity() {
           ThemeMode.DARK -> true
         }
 
-      DisposableEffect(darkTheme) {
+      LaunchedEffect(darkTheme) {
         enableEdgeToEdge(
           statusBarStyle =
             SystemBarStyle.auto(
@@ -52,7 +71,6 @@ class MainActivity : ComponentActivity() {
               android.graphics.Color.TRANSPARENT,
             ) { darkTheme },
         )
-        onDispose {}
       }
 
       NudgeTheme(

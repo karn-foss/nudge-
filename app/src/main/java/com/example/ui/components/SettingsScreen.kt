@@ -794,26 +794,24 @@ private fun InfoPill(
   containerColor: Color,
   contentColor: Color,
 ) {
-  Surface(
-    shape = CircleShape,
-    color = containerColor,
+  Row(
+    modifier =
+      Modifier.clip(CircleShape)
+        .background(containerColor)
+        .padding(horizontal = 10.dp, vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = contentColor,
-        modifier = Modifier.size(14.dp),
-      )
-      Spacer(modifier = Modifier.width(5.dp))
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = contentColor,
-      )
-    }
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = contentColor,
+      modifier = Modifier.size(14.dp),
+    )
+    Spacer(modifier = Modifier.width(5.dp))
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = contentColor,
+    )
   }
 }

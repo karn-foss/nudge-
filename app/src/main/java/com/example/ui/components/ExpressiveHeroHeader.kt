@@ -41,8 +41,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -156,6 +157,9 @@ fun ExpressiveHeroHeader(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
+        val animalCd = stringResource(dayPeriod.animalContentDescRes)
+        val animalBitmap =
+          rememberAsyncResourceBitmap(resId = dayPeriod.animalDrawableRes, maxDimPx = 512)
         Surface(
           shape = RoundedCornerShape(26.dp),
           color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
@@ -165,14 +169,26 @@ fun ExpressiveHeroHeader(
               color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
             ),
           shadowElevation = 2.dp,
-          modifier = Modifier.size(108.dp).testTag("hero_animal_avatar"),
+          modifier =
+            Modifier.size(108.dp)
+              .semantics { contentDescription = animalCd }
+              .testTag("hero_animal_avatar"),
         ) {
-          Image(
-            painter = painterResource(id = dayPeriod.animalDrawableRes),
-            contentDescription = stringResource(dayPeriod.animalContentDescRes),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)),
-          )
+          if (animalBitmap != null) {
+            Image(
+              bitmap = animalBitmap,
+              contentDescription = null,
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)),
+            )
+          } else {
+            Box(
+              modifier =
+                Modifier.fillMaxSize()
+                  .clip(RoundedCornerShape(26.dp))
+                  .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
+            )
+          }
         }
 
         Spacer(modifier = Modifier.width(14.dp))
@@ -267,26 +283,24 @@ private fun StatPill(
   icon: androidx.compose.ui.graphics.vector.ImageVector,
   label: String,
 ) {
-  Surface(
-    shape = CircleShape,
-    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+  Row(
+    modifier =
+      Modifier.clip(CircleShape)
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f))
+        .padding(horizontal = 10.dp, vertical = 5.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.size(13.dp),
-      )
-      Spacer(modifier = Modifier.width(5.dp))
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.secondary,
+      modifier = Modifier.size(13.dp),
+    )
+    Spacer(modifier = Modifier.width(5.dp))
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
   }
 }

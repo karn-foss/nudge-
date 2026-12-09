@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +108,7 @@ fun ReminderCard(
   reminder: ReminderEntity,
   categoryEntity: CategoryEntity = CategoryDefaults.fallbackForId(reminder.effectiveCategoryId),
   use24HourFormat: Boolean = false,
+  dayBounds: DateTimeUtils.DayBounds = DateTimeUtils.EMPTY_DAY_BOUNDS,
   onToggleComplete: () -> Unit,
   onTogglePin: () -> Unit,
   onClick: () -> Unit,
@@ -149,9 +151,17 @@ fun ReminderCard(
     if (themeSpec.glassAlpha < 1f) baseCardColor.copy(alpha = themeSpec.glassAlpha)
     else baseCardColor
 
+  val resolvedBounds =
+    if (dayBounds.nowMillis > 0L) dayBounds else remember { DateTimeUtils.dayBounds() }
+
   val isOverdue =
-    remember(reminder.dueAtMillis, reminder.hasTime, reminder.isCompleted) {
-      DateTimeUtils.isOverdue(reminder.dueAtMillis, reminder.hasTime, reminder.isCompleted)
+    remember(reminder.dueAtMillis, reminder.hasTime, reminder.isCompleted, resolvedBounds) {
+      DateTimeUtils.isOverdue(
+        millis = reminder.dueAtMillis,
+        hasTime = reminder.hasTime,
+        isCompleted = reminder.isCompleted,
+        bounds = resolvedBounds,
+      )
     }
 
   val todayLabel = stringResource(R.string.label_today)
@@ -163,6 +173,7 @@ fun ReminderCard(
       use24HourFormat,
       todayLabel,
       tomorrowLabel,
+      resolvedBounds,
     ) {
       reminder.dueAtMillis?.let { millis ->
         DateTimeUtils.formatDueLabel(
@@ -171,6 +182,7 @@ fun ReminderCard(
           todayLabel = todayLabel,
           tomorrowLabel = tomorrowLabel,
           use24Hour = use24HourFormat,
+          bounds = resolvedBounds,
         )
       }
     }
@@ -386,6 +398,8 @@ private fun ExpressiveCheckButton(
       label = "check_fill",
     )
 
+  val checkShape = remember(checked) { RoundedCornerShape(if (checked) 14.dp else 10.dp) }
+
   Box(
     modifier =
       modifier
@@ -394,21 +408,21 @@ private fun ExpressiveCheckButton(
         .clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Surface(
-      modifier = Modifier.size(26.dp),
-      shape = RoundedCornerShape(if (checked) 14.dp else 10.dp),
-      color = fillColor,
-      border = BorderStroke(2.dp, borderColor),
+    Box(
+      modifier =
+        Modifier.size(26.dp)
+          .clip(checkShape)
+          .background(fillColor)
+          .border(2.dp, borderColor, checkShape),
+      contentAlignment = Alignment.Center,
     ) {
       if (checked) {
-        Box(contentAlignment = Alignment.Center) {
-          Icon(
-            imageVector = Icons.Rounded.Check,
-            contentDescription = stringResource(R.string.cd_toggle_complete),
-            tint = MaterialTheme.colorScheme.onTertiary,
-            modifier = Modifier.size(16.dp),
-          )
-        }
+        Icon(
+          imageVector = Icons.Rounded.Check,
+          contentDescription = stringResource(R.string.cd_toggle_complete),
+          tint = MaterialTheme.colorScheme.onTertiary,
+          modifier = Modifier.size(16.dp),
+        )
       }
     }
   }
@@ -422,33 +436,31 @@ private fun MetaChip(
   contentColor: Color,
   useMonospace: Boolean = false,
 ) {
-  Surface(
-    shape = CircleShape,
-    color = containerColor,
+  Row(
+    modifier =
+      Modifier.clip(CircleShape)
+        .background(containerColor)
+        .padding(horizontal = 9.dp, vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = contentColor,
-        modifier = Modifier.size(13.dp),
-      )
-      Spacer(modifier = Modifier.width(4.dp))
-      Text(
-        text = label,
-        style =
-          if (useMonospace) {
-            MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
-          } else {
-            MaterialTheme.typography.labelSmall
-          },
-        color = contentColor,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = contentColor,
+      modifier = Modifier.size(13.dp),
+    )
+    Spacer(modifier = Modifier.width(4.dp))
+    Text(
+      text = label,
+      style =
+        if (useMonospace) {
+          MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+        } else {
+          MaterialTheme.typography.labelSmall
+        },
+      color = contentColor,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }

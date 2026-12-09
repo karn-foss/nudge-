@@ -17,6 +17,9 @@ interface CategoryDao {
   @Query("SELECT * FROM categories WHERE id = :id")
   suspend fun getById(id: String): CategoryEntity?
 
+  @Query("SELECT COUNT(*) FROM categories")
+  suspend fun getCount(): Int
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(category: CategoryEntity)
 

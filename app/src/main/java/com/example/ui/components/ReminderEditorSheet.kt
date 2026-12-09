@@ -154,20 +154,34 @@ fun ReminderEditorSheet(
   var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
 
   val isDark = LocalNudgeThemeSpec.current.isDark
+  val editorDayBounds = remember { DateTimeUtils.dayBounds() }
   val selectedCategoryEntity =
-    categories.firstOrNull { it.id == categoryId } ?: categories.firstOrNull()
+    remember(categories, categoryId) {
+      categories.firstOrNull { it.id == categoryId } ?: categories.firstOrNull()
+    }
 
   val repeatConfig =
-    RepeatConfig(
-      interval = repeatInterval,
-      daysMask = repeatDaysMask,
-      intervalWeeks = repeatIntervalWeeks,
-      untilWeeks = repeatUntilWeeks,
-      intervalMonths = repeatIntervalMonths,
-      untilMonths = repeatUntilMonths,
-      monthlyLastDay = repeatMonthlyLastDay,
-      untilYears = repeatUntilYears,
-    )
+    remember(
+      repeatInterval,
+      repeatDaysMask,
+      repeatIntervalWeeks,
+      repeatUntilWeeks,
+      repeatIntervalMonths,
+      repeatUntilMonths,
+      repeatMonthlyLastDay,
+      repeatUntilYears,
+    ) {
+      RepeatConfig(
+        interval = repeatInterval,
+        daysMask = repeatDaysMask,
+        intervalWeeks = repeatIntervalWeeks,
+        untilWeeks = repeatUntilWeeks,
+        intervalMonths = repeatIntervalMonths,
+        untilMonths = repeatUntilMonths,
+        monthlyLastDay = repeatMonthlyLastDay,
+        untilYears = repeatUntilYears,
+      )
+    }
 
   val commitSave = {
     onSave(title, notes, dueAtMillis, hasTime, priority, categoryId, repeatConfig, isPinned)
@@ -304,8 +318,8 @@ fun ReminderEditorSheet(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         val isAnytime = dueAtMillis == null
-        val isToday = DateTimeUtils.isToday(dueAtMillis)
-        val isTomorrow = DateTimeUtils.isTomorrow(dueAtMillis)
+        val isToday = DateTimeUtils.isToday(dueAtMillis, editorDayBounds)
+        val isTomorrow = DateTimeUtils.isTomorrow(dueAtMillis, editorDayBounds)
 
         FilterChip(
           selected = isAnytime,
@@ -362,13 +376,16 @@ fun ReminderEditorSheet(
             )
           },
           label = {
+            val todayStr = stringResource(R.string.label_today)
+            val tomorrowStr = stringResource(R.string.label_tomorrow)
             val label =
               if (dueAtMillis != null && !isToday && !isTomorrow) {
                 DateTimeUtils.formatDueLabel(
                   millis = dueAtMillis!!,
                   hasTime = false,
-                  todayLabel = stringResource(R.string.label_today),
-                  tomorrowLabel = stringResource(R.string.label_tomorrow),
+                  todayLabel = todayStr,
+                  tomorrowLabel = tomorrowStr,
+                  bounds = editorDayBounds,
                 )
               } else {
                 stringResource(R.string.chip_pick_date)

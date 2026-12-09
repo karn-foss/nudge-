@@ -10,7 +10,9 @@ class CategoryRepository(
   val allCategories: Flow<List<CategoryEntity>> = categoryDao.observeAllCategories()
 
   suspend fun ensureSeeded() {
-    categoryDao.insertIgnore(CategoryDefaults.builtInSeeds())
+    if (categoryDao.getCount() == 0) {
+      categoryDao.insertIgnore(CategoryDefaults.builtInSeeds())
+    }
   }
 
   suspend fun getAllSnapshot(): List<CategoryEntity> = categoryDao.getAllSnapshot()

@@ -1,7 +1,6 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,9 +67,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +90,7 @@ import com.example.ui.components.ReminderEditorSheet
 import com.example.ui.components.RemindersDrawerSheet
 import com.example.ui.components.RescheduleReminderSheet
 import com.example.ui.components.SettingsScreen
+import com.example.ui.components.rememberAsyncResourceBitmap
 import com.example.ui.theme.LocalNudgeThemeSpec
 import kotlinx.coroutines.launch
 
@@ -110,7 +113,21 @@ fun RemindersScreen(
   var editingReminder by remember { mutableStateOf<ReminderEntity?>(null) }
   var categoryDialogOpen by remember { mutableStateOf(false) }
   var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+  var drawerMounted by remember { mutableStateOf(false) }
+  val isInspection = LocalInspectionMode.current
   val themeSpec = LocalNudgeThemeSpec.current
+
+  LaunchedEffect(Unit) {
+    withFrameNanos { }
+    drawerMounted = true
+  }
+
+  val shouldMountDrawer =
+    isInspection ||
+      drawerMounted ||
+      drawerState.isOpen ||
+      drawerState.targetValue == DrawerValue.Open ||
+      drawerState.isAnimationRunning
 
   LaunchedEffect(pendingRescheduleId) {
     pendingRescheduleId?.let { id ->
@@ -364,126 +381,155 @@ fun RemindersScreen(
           modifier = Modifier.fillMaxSize().padding(innerPadding),
           contentAlignment = Alignment.TopCenter,
         ) {
-          Crossfade(targetState = currentDestination, label = "main_tab_crossfade") { destination ->
-            when (destination) {
-              AppDestination.HOME -> {
-                LazyColumn(
-                  modifier = Modifier.widthIn(max = 680.dp).fillMaxSize(),
-                  contentPadding =
-                    PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-                  verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                  item(key = "search_bar") {
-                    androidx.compose.animation.AnimatedVisibility(
-                      visible = uiState.isSearchActive,
-                      enter = fadeIn() + expandVertically(),
-                      exit = fadeOut() + shrinkVertically(),
-                    ) {
-                      OutlinedTextField(
-                        value = uiState.searchQuery,
-                        onValueChange = viewModel::updateSearchQuery,
-                        placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                        trailingIcon = {
-                          if (uiState.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                              Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.action_clear_search),
-                              )
-                            }
+          when (currentDestination) {
+            AppDestination.HOME -> {
+              LazyColumn(
+                modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("home_reminders_list"),
+                contentPadding =
+                  PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                item(key = "search_bar") {
+                  androidx.compose.animation.AnimatedVisibility(
+                    visible = uiState.isSearchActive,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                  ) {
+                    OutlinedTextField(
+                      value = uiState.searchQuery,
+                      onValueChange = viewModel::updateSearchQuery,
+                      placeholder = { Text(stringResource(R.string.search_placeholder)) },
+                      leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                      trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                          IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                            Icon(
+                              imageVector = Icons.Rounded.Close,
+                              contentDescription = stringResource(R.string.action_clear_search),
+                            )
                           }
-                        },
-                        singleLine = true,
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth().testTag("search_input"),
-                      )
-                    }
+                        }
+                      },
+                      singleLine = true,
+                      shape = CircleShape,
+                      modifier = Modifier.fillMaxWidth().testTag("search_input"),
+                    )
                   }
+                }
 
-                  item(key = "hero_header") { ExpressiveHeroHeader(counts = uiState.counts) }
+                item(key = "hero_header") { ExpressiveHeroHeader(counts = uiState.counts) }
 
-                  if (uiState.isLoaded && uiState.visibleReminders.isEmpty()) {
-                    item(key = "empty_state") {
-                      ExpressiveEmptyState(
-                        filter = uiState.selectedFilter,
-                        isSearching =
-                          uiState.searchQuery.isNotBlank() ||
-                            uiState.selectedCategoryId != null ||
-                            uiState.selectedPriority != null,
-                      )
-                    }
-                  } else {
-                    items(
-                      items = uiState.visibleReminders,
-                      key = { it.id },
-                      contentType = { "reminder_card" },
-                    ) { reminder ->
-                      ReminderCard(
-                        reminder = reminder,
-                        categoryEntity = uiState.resolveCategory(reminder.effectiveCategoryId),
-                        use24HourFormat = uiState.use24HourFormat,
-                        onToggleComplete = { viewModel.toggleCompleted(reminder) },
-                        onTogglePin = { viewModel.togglePinned(reminder) },
-                        onClick = {
+                if (uiState.isLoaded && uiState.visibleReminders.isEmpty()) {
+                  item(key = "empty_state") {
+                    ExpressiveEmptyState(
+                      filter = uiState.selectedFilter,
+                      isSearching =
+                        uiState.searchQuery.isNotBlank() ||
+                          uiState.selectedCategoryId != null ||
+                          uiState.selectedPriority != null,
+                    )
+                  }
+                } else {
+                  items(
+                    items = uiState.visibleReminders,
+                    key = { it.id },
+                    contentType = { "reminder_card" },
+                  ) { reminder ->
+                    val categoryEntity =
+                      remember(reminder.effectiveCategoryId, uiState.categoryById) {
+                        uiState.resolveCategory(reminder.effectiveCategoryId)
+                      }
+                    val onToggleComplete =
+                      remember(reminder, viewModel) { { viewModel.toggleCompleted(reminder) } }
+                    val onTogglePin =
+                      remember(reminder, viewModel) { { viewModel.togglePinned(reminder) } }
+                    val onCardClick =
+                      remember(reminder) {
+                        {
                           editingReminder = reminder
                           editorOpen = true
-                        },
-                        onDelete = { viewModel.deleteReminder(reminder) },
-                      )
-                    }
+                        }
+                      }
+                    val onDelete =
+                      remember(reminder, viewModel) { { viewModel.deleteReminder(reminder) } }
+                    ReminderCard(
+                      reminder = reminder,
+                      categoryEntity = categoryEntity,
+                      use24HourFormat = uiState.use24HourFormat,
+                      dayBounds = uiState.dayBounds,
+                      onToggleComplete = onToggleComplete,
+                      onTogglePin = onTogglePin,
+                      onClick = onCardClick,
+                      onDelete = onDelete,
+                    )
                   }
                 }
               }
-              AppDestination.SETTINGS -> {
-                SettingsScreen(
-                  themeMode = uiState.themeMode,
-                  themeStyle = uiState.themeStyle,
-                  use24HourFormat = uiState.use24HourFormat,
-                  dynamicColorEnabled = uiState.dynamicColorEnabled,
-                  completedCount = uiState.counts.completed,
-                  totalRemindersCount = uiState.allReminders.size,
-                  onSelectThemeMode = viewModel::setThemeMode,
-                  onSelectThemeStyle = viewModel::setThemeStyle,
-                  onToggle24HourFormat = viewModel::setUse24HourFormat,
-                  onToggleDynamicColor = viewModel::setDynamicColorEnabled,
-                  onSendTestNotification = viewModel::sendTestNotification,
-                  onNotificationPermissionDenied = {
-                    scope.launch {
-                      snackbarHostState.showSnackbar(
-                        message = context.getString(R.string.snackbar_notification_denied),
-                        duration = SnackbarDuration.Long,
-                      )
-                    }
-                  },
-                  onClearCompleted = viewModel::clearCompleted,
-                  onExportBackup = viewModel::exportBackupToUri,
-                  onRestoreBackup = viewModel::importBackupFromUri,
-                  onNavigateHome = { currentDestination = AppDestination.HOME },
-                )
-              }
+            }
+            AppDestination.SETTINGS -> {
+              SettingsScreen(
+                themeMode = uiState.themeMode,
+                themeStyle = uiState.themeStyle,
+                use24HourFormat = uiState.use24HourFormat,
+                dynamicColorEnabled = uiState.dynamicColorEnabled,
+                completedCount = uiState.counts.completed,
+                totalRemindersCount = uiState.allReminders.size,
+                onSelectThemeMode = viewModel::setThemeMode,
+                onSelectThemeStyle = viewModel::setThemeStyle,
+                onToggle24HourFormat = viewModel::setUse24HourFormat,
+                onToggleDynamicColor = viewModel::setDynamicColorEnabled,
+                onSendTestNotification = viewModel::sendTestNotification,
+                onNotificationPermissionDenied = {
+                  scope.launch {
+                    snackbarHostState.showSnackbar(
+                      message = context.getString(R.string.snackbar_notification_denied),
+                      duration = SnackbarDuration.Long,
+                    )
+                  }
+                },
+                onClearCompleted = viewModel::clearCompleted,
+                onExportBackup = viewModel::exportBackupToUri,
+                onRestoreBackup = viewModel::importBackupFromUri,
+                onNavigateHome = { currentDestination = AppDestination.HOME },
+              )
             }
           }
         }
       }
     }
 
+    val onEditCategory =
+      remember {
+        { cat: CategoryEntity ->
+          editingCategory = cat
+          categoryDialogOpen = true
+        }
+      }
+    val onCreateCategory =
+      remember {
+        {
+          editingCategory = null
+          categoryDialogOpen = true
+        }
+      }
+    val onCloseDrawer = remember(scope, drawerState) { { scope.launch { drawerState.close() }; Unit } }
+
     if (isPermanentDrawer) {
       PermanentNavigationDrawer(
         drawerContent = {
           RemindersDrawerSheet(
             isPermanent = true,
-            uiState = uiState,
+            isContentMounted = true,
+            categories = uiState.categories,
+            counts = uiState.counts,
+            selectedFilter = uiState.selectedFilter,
+            selectedCategoryId = uiState.selectedCategoryId,
+            selectedPriority = uiState.selectedPriority,
+            hasActiveFilters = uiState.hasActiveFilters,
             onSelectFilter = viewModel::selectFilter,
             onSelectCategoryId = viewModel::selectCategoryById,
-            onEditCategory = { cat ->
-              editingCategory = cat
-              categoryDialogOpen = true
-            },
-            onCreateCategory = {
-              editingCategory = null
-              categoryDialogOpen = true
-            },
+            onEditCategory = onEditCategory,
+            onCreateCategory = onCreateCategory,
             onSelectPriority = viewModel::selectPriority,
             onClearAllFilters = viewModel::clearAllFilters,
             onCloseDrawer = {},
@@ -498,20 +544,20 @@ fun RemindersScreen(
         drawerContent = {
           RemindersDrawerSheet(
             isPermanent = false,
-            uiState = uiState,
+            isContentMounted = shouldMountDrawer,
+            categories = uiState.categories,
+            counts = uiState.counts,
+            selectedFilter = uiState.selectedFilter,
+            selectedCategoryId = uiState.selectedCategoryId,
+            selectedPriority = uiState.selectedPriority,
+            hasActiveFilters = uiState.hasActiveFilters,
             onSelectFilter = viewModel::selectFilter,
             onSelectCategoryId = viewModel::selectCategoryById,
-            onEditCategory = { cat ->
-              editingCategory = cat
-              categoryDialogOpen = true
-            },
-            onCreateCategory = {
-              editingCategory = null
-              categoryDialogOpen = true
-            },
+            onEditCategory = onEditCategory,
+            onCreateCategory = onCreateCategory,
             onSelectPriority = viewModel::selectPriority,
             onClearAllFilters = viewModel::clearAllFilters,
-            onCloseDrawer = { scope.launch { drawerState.close() } },
+            onCloseDrawer = onCloseDrawer,
           )
         },
         content = mainContent,
@@ -621,15 +667,32 @@ private fun ExpressiveEmptyState(filter: ReminderFilter, isSearching: Boolean) {
       modifier = Modifier.fillMaxWidth().padding(24.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Image(
-        painter = painterResource(id = R.drawable.img_empty_reminders_1796620525597),
-        contentDescription = stringResource(R.string.cd_empty_illustration),
-        contentScale = ContentScale.Crop,
-        modifier =
-          Modifier.fillMaxWidth()
-            .height(176.dp)
-            .clip(MaterialTheme.shapes.large),
-      )
+      val emptyIllustrationCd = stringResource(R.string.cd_empty_illustration)
+      val emptyBitmap =
+        rememberAsyncResourceBitmap(
+          resId = R.drawable.img_empty_reminders_1796620525597,
+          maxDimPx = 640,
+        )
+      if (emptyBitmap != null) {
+        Image(
+          bitmap = emptyBitmap,
+          contentDescription = emptyIllustrationCd,
+          contentScale = ContentScale.Crop,
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(176.dp)
+              .clip(MaterialTheme.shapes.large),
+        )
+      } else {
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .height(176.dp)
+              .clip(MaterialTheme.shapes.large)
+              .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
+              .semantics { contentDescription = emptyIllustrationCd }
+        )
+      }
       Spacer(modifier = Modifier.height(18.dp))
       Text(
         text = stringResource(titleRes),

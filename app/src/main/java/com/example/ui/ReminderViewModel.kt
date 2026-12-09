@@ -2,6 +2,8 @@ package com.example.ui
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Immutable
 data class ReminderCounts(
   val allActive: Int = 0,
   val todayActive: Int = 0,
@@ -63,6 +66,7 @@ data class ReminderCounts(
       }
 }
 
+@Immutable
 data class ReminderUiState(
   val allReminders: List<ReminderEntity> = emptyList(),
   val visibleReminders: List<ReminderEntity> = emptyList(),
@@ -79,6 +83,7 @@ data class ReminderUiState(
   val themeStyle: ThemeStyle = ThemeStyle.BOTANICAL,
   val use24HourFormat: Boolean = false,
   val counts: ReminderCounts = ReminderCounts(),
+  val dayBounds: DateTimeUtils.DayBounds = DateTimeUtils.EMPTY_DAY_BOUNDS,
   val isLoaded: Boolean = false,
 ) {
   val selectedCategory: ReminderCategory?
@@ -119,6 +124,7 @@ sealed interface ReminderEvent {
   data object ShowBackupError : ReminderEvent
 }
 
+@Stable
 class ReminderViewModel(
   application: Application,
   private val repository: ReminderRepository,
@@ -225,6 +231,7 @@ class ReminderViewModel(
           themeStyle = params.themeStyle,
           use24HourFormat = params.use24HourFormat,
           counts = counts,
+          dayBounds = bounds,
           isLoaded = true,
         )
       }
@@ -417,7 +424,7 @@ class ReminderViewModel(
     val resolvedEnum =
       ReminderCategory.entries.firstOrNull { it.name == categoryId } ?: ReminderCategory.PERSONAL
 
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       val now = System.currentTimeMillis()
       val repeatEndMillis =
         ReminderRepository.computeRepeatEndMillis(
@@ -465,7 +472,7 @@ class ReminderViewModel(
   }
 
   fun openRescheduleById(reminderId: Long) {
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       _rescheduleTarget.value = repository.getById(reminderId)
     }
   }
@@ -475,7 +482,7 @@ class ReminderViewModel(
   }
 
   fun rescheduleReminder(reminder: ReminderEntity, newDueAtMillis: Long) {
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       val updated =
         reminder.copy(
           dueAtMillis = newDueAtMillis,
@@ -511,7 +518,7 @@ class ReminderViewModel(
   }
 
   fun toggleCompleted(reminder: ReminderEntity) {
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       val nextOccurrence = repository.toggleCompleted(reminder)
       if (!reminder.isCompleted) {
         ReminderNotificationHelper.cancelReminder(getApplication(), reminder.id)
@@ -531,11 +538,11 @@ class ReminderViewModel(
   }
 
   fun togglePinned(reminder: ReminderEntity) {
-    viewModelScope.launch { repository.togglePinned(reminder) }
+    viewModelScope.launch(Dispatchers.IO) { repository.togglePinned(reminder) }
   }
 
   fun deleteReminder(reminder: ReminderEntity) {
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       ReminderNotificationHelper.cancelReminder(getApplication(), reminder.id)
       repository.deleteReminder(reminder)
       _events.tryEmit(ReminderEvent.ShowDeletedUndo(reminder))
@@ -543,14 +550,14 @@ class ReminderViewModel(
   }
 
   fun undoDelete(reminder: ReminderEntity) {
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       val restoredId = repository.restoreReminder(reminder)
       ReminderNotificationHelper.scheduleReminder(getApplication(), reminder.copy(id = restoredId))
     }
   }
 
   fun clearCompleted() {
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       repository.clearCompleted()
       _events.tryEmit(ReminderEvent.ShowClearedCompleted)
     }

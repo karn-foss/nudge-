@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -525,12 +526,14 @@ private fun YearlyDurationPicker(
 
   val yearsLimit = repeatConfig.untilYears
   if (yearsLimit != null && yearsLimit > 0) {
-    val endDateMillis =
-      Calendar.getInstance()
-        .apply { add(Calendar.YEAR, yearsLimit) }
-        .timeInMillis
     val formattedEndDate =
-      SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(endDateMillis))
+      remember(yearsLimit) {
+        val endDateMillis =
+          Calendar.getInstance()
+            .apply { add(Calendar.YEAR, yearsLimit) }
+            .timeInMillis
+        SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(endDateMillis))
+      }
     Text(
       text = stringResource(R.string.repeat_until_date_preview, formattedEndDate),
       style = MaterialTheme.typography.bodySmall,

@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.compose.runtime.Immutable
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -7,6 +8,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 object DateTimeUtils {
+  @Immutable
   data class DayBounds(
     val nowMillis: Long,
     val startOfToday: Long,
@@ -14,6 +16,8 @@ object DateTimeUtils {
     val startOfTomorrow: Long,
     val endOfTomorrow: Long,
   )
+
+  val EMPTY_DAY_BOUNDS = DayBounds(0L, 0L, 0L, 0L, 0L)
 
   private class LocalizedFormatThreadLocal(private val pattern: String) :
     ThreadLocal<Pair<Locale, SimpleDateFormat>>() {

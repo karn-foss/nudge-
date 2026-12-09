@@ -36,7 +36,6 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemColors
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -55,13 +54,19 @@ import com.example.data.CategoryColorOption
 import com.example.data.CategoryEntity
 import com.example.data.ReminderFilter
 import com.example.data.ReminderPriority
-import com.example.ui.ReminderUiState
+import com.example.ui.ReminderCounts
 import com.example.ui.theme.LocalNudgeThemeSpec
 
 @Composable
 fun RemindersDrawerSheet(
   isPermanent: Boolean,
-  uiState: ReminderUiState,
+  isContentMounted: Boolean = true,
+  categories: List<CategoryEntity>,
+  counts: ReminderCounts,
+  selectedFilter: ReminderFilter,
+  selectedCategoryId: String?,
+  selectedPriority: ReminderPriority?,
+  hasActiveFilters: Boolean,
   onSelectFilter: (ReminderFilter) -> Unit,
   onSelectCategoryId: (String?) -> Unit,
   onEditCategory: (CategoryEntity) -> Unit,
@@ -76,7 +81,12 @@ fun RemindersDrawerSheet(
       modifier = Modifier.width(304.dp),
     ) {
       DrawerBody(
-        uiState = uiState,
+        categories = categories,
+        counts = counts,
+        selectedFilter = selectedFilter,
+        selectedCategoryId = selectedCategoryId,
+        selectedPriority = selectedPriority,
+        hasActiveFilters = hasActiveFilters,
         onSelectFilter = onSelectFilter,
         onSelectCategoryId = onSelectCategoryId,
         onEditCategory = onEditCategory,
@@ -92,23 +102,35 @@ fun RemindersDrawerSheet(
       drawerShape = MaterialTheme.shapes.extraLarge,
       modifier = Modifier.width(316.dp),
     ) {
-      DrawerBody(
-        uiState = uiState,
-        onSelectFilter = onSelectFilter,
-        onSelectCategoryId = onSelectCategoryId,
-        onEditCategory = onEditCategory,
-        onCreateCategory = onCreateCategory,
-        onSelectPriority = onSelectPriority,
-        onClearAllFilters = onClearAllFilters,
-        onCloseDrawer = onCloseDrawer,
-      )
+      if (isContentMounted) {
+        DrawerBody(
+          categories = categories,
+          counts = counts,
+          selectedFilter = selectedFilter,
+          selectedCategoryId = selectedCategoryId,
+          selectedPriority = selectedPriority,
+          hasActiveFilters = hasActiveFilters,
+          onSelectFilter = onSelectFilter,
+          onSelectCategoryId = onSelectCategoryId,
+          onEditCategory = onEditCategory,
+          onCreateCategory = onCreateCategory,
+          onSelectPriority = onSelectPriority,
+          onClearAllFilters = onClearAllFilters,
+          onCloseDrawer = onCloseDrawer,
+        )
+      }
     }
   }
 }
 
 @Composable
 private fun DrawerBody(
-  uiState: ReminderUiState,
+  categories: List<CategoryEntity>,
+  counts: ReminderCounts,
+  selectedFilter: ReminderFilter,
+  selectedCategoryId: String?,
+  selectedPriority: ReminderPriority?,
+  hasActiveFilters: Boolean,
   onSelectFilter: (ReminderFilter) -> Unit,
   onSelectCategoryId: (String?) -> Unit,
   onEditCategory: (CategoryEntity) -> Unit,
@@ -117,7 +139,6 @@ private fun DrawerBody(
   onClearAllFilters: () -> Unit,
   onCloseDrawer: () -> Unit,
 ) {
-  val counts = uiState.counts
   val drawerColors = unifiedDrawerItemColors()
   val isDark = LocalNudgeThemeSpec.current.isDark
 
@@ -152,7 +173,7 @@ private fun DrawerBody(
         )
       }
 
-      if (uiState.hasActiveFilters) {
+      if (hasActiveFilters) {
         TextButton(
           onClick = {
             onClearAllFilters()
@@ -180,7 +201,7 @@ private fun DrawerBody(
       label = ReminderFilter.ALL.label,
       icon = Icons.Rounded.Inbox,
       count = counts.allActive,
-      selected = uiState.selectedFilter == ReminderFilter.ALL,
+      selected = selectedFilter == ReminderFilter.ALL,
       colors = drawerColors,
       onClick = {
         onSelectFilter(ReminderFilter.ALL)
@@ -192,7 +213,7 @@ private fun DrawerBody(
       label = ReminderFilter.TODAY.label,
       icon = Icons.Rounded.Today,
       count = counts.todayActive,
-      selected = uiState.selectedFilter == ReminderFilter.TODAY,
+      selected = selectedFilter == ReminderFilter.TODAY,
       colors = drawerColors,
       onClick = {
         onSelectFilter(ReminderFilter.TODAY)
@@ -204,7 +225,7 @@ private fun DrawerBody(
       label = ReminderFilter.OVERDUE.label,
       icon = Icons.Rounded.WarningAmber,
       count = counts.overdueActive,
-      selected = uiState.selectedFilter == ReminderFilter.OVERDUE,
+      selected = selectedFilter == ReminderFilter.OVERDUE,
       badgeError = counts.overdueActive > 0,
       colors = drawerColors,
       onClick = {
@@ -217,7 +238,7 @@ private fun DrawerBody(
       label = ReminderFilter.UPCOMING.label,
       icon = Icons.Rounded.CalendarMonth,
       count = counts.upcomingActive,
-      selected = uiState.selectedFilter == ReminderFilter.UPCOMING,
+      selected = selectedFilter == ReminderFilter.UPCOMING,
       colors = drawerColors,
       onClick = {
         onSelectFilter(ReminderFilter.UPCOMING)
@@ -229,7 +250,7 @@ private fun DrawerBody(
       label = stringResource(R.string.filter_no_due_date_label),
       icon = Icons.Rounded.EventBusy,
       count = counts.noDueDateActive,
-      selected = uiState.selectedFilter == ReminderFilter.NO_DUE_DATE,
+      selected = selectedFilter == ReminderFilter.NO_DUE_DATE,
       colors = drawerColors,
       onClick = {
         onSelectFilter(ReminderFilter.NO_DUE_DATE)
@@ -241,7 +262,7 @@ private fun DrawerBody(
       label = ReminderFilter.COMPLETED.label,
       icon = Icons.Rounded.CheckCircleOutline,
       count = counts.completed,
-      selected = uiState.selectedFilter == ReminderFilter.COMPLETED,
+      selected = selectedFilter == ReminderFilter.COMPLETED,
       colors = drawerColors,
       onClick = {
         onSelectFilter(ReminderFilter.COMPLETED)
@@ -257,21 +278,21 @@ private fun DrawerBody(
     DrawerSectionHeader(title = stringResource(R.string.drawer_section_category))
 
     NavigationDrawerItem(
-      selected = uiState.selectedCategoryId == null,
+      selected = selectedCategoryId == null,
       onClick = {
         onSelectCategoryId(null)
         onCloseDrawer()
       },
       icon = { Icon(Icons.Rounded.ClearAll, contentDescription = null) },
       label = { Text(stringResource(R.string.drawer_all_categories)) },
-      badge = { CountBadge(count = counts.allActive, selected = uiState.selectedCategoryId == null) },
+      badge = { CountBadge(count = counts.allActive, selected = selectedCategoryId == null) },
       shape = CircleShape,
       colors = drawerColors,
       modifier = Modifier.padding(vertical = 2.dp).testTag("drawer_category_all"),
     )
 
-    uiState.categories.forEach { category ->
-      val isSelected = uiState.selectedCategoryId == category.id
+    categories.forEach { category ->
+      val isSelected = selectedCategoryId == category.id
       val count = counts.categoryCountsById[category.id] ?: 0
       val colorOpt = CategoryColorOption.fromKey(category.colorKey)
       Row(
@@ -352,21 +373,21 @@ private fun DrawerBody(
     DrawerSectionHeader(title = stringResource(R.string.drawer_section_priority))
 
     NavigationDrawerItem(
-      selected = uiState.selectedPriority == null,
+      selected = selectedPriority == null,
       onClick = {
         onSelectPriority(null)
         onCloseDrawer()
       },
       icon = { Icon(Icons.Rounded.ClearAll, contentDescription = null) },
       label = { Text(stringResource(R.string.drawer_all_priorities)) },
-      badge = { CountBadge(count = counts.allActive, selected = uiState.selectedPriority == null) },
+      badge = { CountBadge(count = counts.allActive, selected = selectedPriority == null) },
       shape = CircleShape,
       colors = drawerColors,
       modifier = Modifier.padding(vertical = 2.dp).testTag("drawer_priority_all"),
     )
 
     listOf(ReminderPriority.HIGH, ReminderPriority.MEDIUM, ReminderPriority.LOW).forEach { priority ->
-      val isSelected = uiState.selectedPriority == priority
+      val isSelected = selectedPriority == priority
       val count = counts.priorityCounts[priority] ?: 0
       NavigationDrawerItem(
         selected = isSelected,
@@ -453,25 +474,29 @@ private fun DueDateDrawerItem(
 @Composable
 private fun CountBadge(count: Int, selected: Boolean = false, isError: Boolean = false) {
   if (count > 0) {
-    Surface(
-      shape = CircleShape,
-      color =
-        when {
-          isError && !selected -> MaterialTheme.colorScheme.errorContainer
-          selected -> MaterialTheme.colorScheme.primary
-          else -> MaterialTheme.colorScheme.surfaceContainerHighest
-        },
+    val bgColor =
+      when {
+        isError && !selected -> MaterialTheme.colorScheme.errorContainer
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+      }
+    val fgColor =
+      when {
+        isError && !selected -> MaterialTheme.colorScheme.onErrorContainer
+        selected -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+      }
+    Box(
+      modifier =
+        Modifier.clip(CircleShape)
+          .background(bgColor)
+          .padding(horizontal = 8.dp, vertical = 2.dp),
+      contentAlignment = Alignment.Center,
     ) {
       Text(
         text = count.toString(),
         style = MaterialTheme.typography.labelMedium,
-        color =
-          when {
-            isError && !selected -> MaterialTheme.colorScheme.onErrorContainer
-            selected -> MaterialTheme.colorScheme.onPrimary
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-          },
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        color = fgColor,
       )
     }
   }

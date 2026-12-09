@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -33,6 +34,7 @@ enum class ThemeStyle(val label: String, val tagline: String) {
   }
 }
 
+@Immutable
 data class DrawerFilterPrefs(
   val filter: ReminderFilter = ReminderFilter.ALL,
   val categoryId: String? = null,
@@ -48,6 +50,7 @@ data class DrawerFilterPrefs(
     get() = categoryId?.let { id -> ReminderCategory.entries.firstOrNull { it.name == id } }
 }
 
+@Immutable
 data class UserPrefsSnapshot(
   val dynamicColorEnabled: Boolean = false,
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
